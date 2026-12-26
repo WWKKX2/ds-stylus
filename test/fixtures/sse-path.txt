@@ -1,0 +1,6 @@
+data: {"p":"response/content","v":"你好"}
+data: {"p":"response/content","v":"，世界"}
+data: {"p":"response/accumulated_token_usage","v":2}
+data: {"p":"response/status","v":"FINISHED"}
+data: {"usage":{"prompt_tokens":120,"completion_tokens":3,"prompt_cache_hit_tokens":64,"prompt_cache_miss_tokens":56,"total_tokens":123}}
+data: [DONE]

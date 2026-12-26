@@ -1,0 +1,3 @@
+data: {"v":"foo"}
+data: {"v":"bar"}
+data: [DONE]

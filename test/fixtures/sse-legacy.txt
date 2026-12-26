@@ -1,0 +1,3 @@
+data: {"v":{"response":{"message_id":"m1","content":"Hello"}}}
+data: {"v":{"response":{"content":" world","accumulated_token_usage":3}}}
+data: [DONE]
