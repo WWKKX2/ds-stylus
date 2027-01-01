@@ -72,7 +72,7 @@ html:not([data-ds-theme])[data-ds-light-theme] { --ink-bg: #F3F1EA; --ink-card: 
 }
 
 /* ============ 1. 全局基底 ============ */
-body {
+html[data-ds-theme] body {
   font-family: var(--ink-font) !important;
   font-size: 14px;
   line-height: 1.6;
@@ -96,12 +96,16 @@ body {
 .ds-theme > div,
 .ds-chat-container,
 .ds-main-content,
-.ds-theme {
+.ds-theme,
+html[data-ds-theme] .ds-theme > div,
+html[data-ds-theme] .ds-chat-container,
+html[data-ds-theme] .ds-main-content,
+html[data-ds-theme] .ds-theme {
   background: transparent !important;
 }
 
 /* 静态极淡径向晕染（ink 饰，不漂浮光斑） */
-body::before {
+html[data-ds-theme] body::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -113,7 +117,7 @@ body::before {
 }
 
 /* 纸感噪点（静态 feTurbulence，浅 5% / 深 7%） */
-body::after {
+html[data-ds-theme] body::after {
   content: "";
   position: fixed;
   inset: 0;

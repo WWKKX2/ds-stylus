@@ -59,6 +59,7 @@
   /* ---------------- CSS 注入 ---------------- */
   var cssText = '';
   var cssInjected = false;
+  var styleEl = null;
   function injectCSS() {
     if (cssInjected) return;
     var t = globalThis.__DSM_SKIN_CSS__;
@@ -69,6 +70,17 @@
     s.id = 'dsm-ink-skin';
     s.textContent = cssText;
     (doc && doc.head ? doc.head : root).appendChild(s);
+    styleEl = s;
+  }
+
+  // 钉住 <style>：始终保持在 <head> 末尾最后一个节点。
+  // 页面样式表在我们之后加载，同优先级 !important 规则谁后写谁赢——
+  // 把自己的 style 移动到 head 末尾，保证我们的覆盖规则压过站点样式。
+  function pinStyle() {
+    if (!styleEl) return;
+    var parent = (doc && doc.head ? doc.head : root);
+    if (!parent) return;
+    if (parent.lastChild !== styleEl) parent.appendChild(styleEl);
   }
 
   /* ---------------- 侧边栏默认展开 ---------------- */
@@ -129,6 +141,17 @@
 
     injectCSS();
     detectAndSet();
+    pinStyle();
+
+    // 页面样式可能动态加载 / React 运行时注入新 <style>：持续把我们的 <style> 钉在最后
+    try {
+      document.addEventListener('DOMContentLoaded', pinStyle, { once: true });
+      window.addEventListener('load', pinStyle, { once: true });
+      var h = (doc && doc.head) || root;
+      var hmo = new MutationObserver(pinStyle);
+      hmo.observe(h, { childList: true });
+      setInterval(pinStyle, 900);
+    } catch (e) {}
 
     // 尽快打上 data-ds-theme（head 可能还没有 head 之前 documentElement 就绪）
     try {
