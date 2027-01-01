@@ -72,6 +72,7 @@ html:not([data-ds-theme])[data-ds-light-theme] { --ink-bg: #F3F1EA; --ink-card: 
 }
 
 /* ============ 1. 全局基底 ============ */
+html[data-ds-theme] { background: var(--ink-bg) !important; }
 html[data-ds-theme] body {
   font-family: var(--ink-font) !important;
   font-size: 14px;
