@@ -8,9 +8,10 @@ import (
 	"dsstylus/web"
 )
 
-// injectOrder 决定拼接顺序：内核 → 适配器 → 标题栏 → HUD → 启动脚本。
+// injectOrder 决定拼接顺序：内核 → 皮肤宿主（先打 data-ds-theme 与 CSS）→ 适配器 → 标题栏 → HUD → 启动脚本。
 var injectOrder = []string{
 	"core/metrics.core.js",
+	"shells/skin.js",
 	"adapters/sse-hook.js",
 	"adapters/dom-observer.js",
 	"ui/titlebar.js",
@@ -28,12 +29,19 @@ func BuildBundle() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("读取 titlebar.css: %w", err)
 	}
+	skinCSS, err := web.FS.ReadFile("ui/skin.css")
+	if err != nil {
+		return "", fmt.Errorf("读取 skin.css: %w", err)
+	}
 	var b strings.Builder
 	b.WriteString("window.__DSM_CSS__ = ")
 	b.WriteString(jsLiteral(string(hudCSS)))
 	b.WriteString(";\n")
 	b.WriteString("window.__DSM_TB_CSS__ = ")
 	b.WriteString(jsLiteral(string(tbCSS)))
+	b.WriteString(";\n")
+	b.WriteString("window.__DSM_SKIN_CSS__ = ")
+	b.WriteString(jsLiteral(string(skinCSS)))
 	b.WriteString(";\n")
 	for _, name := range injectOrder {
 		data, err := web.FS.ReadFile(name)
@@ -59,6 +67,7 @@ func ConfigScript(debug, probe bool) string {
 		"theme":              "",
 		"debug":              debug,
 		"probe":              probe,
+		"forceSidebarExpanded": true,
 	}
 	b, _ := json.Marshal(cfg)
 	return "window.__DSM_CONFIG__ = " + string(b) + ";\n"

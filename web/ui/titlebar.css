@@ -1,4 +1,6 @@
-/* DS Stylus · macOS 风格标题栏 (ui/titlebar.css) —— 注入到标题栏 Shadow DOM 内部 */
+/* DS Stylus · macOS 风格标题栏 (ui/titlebar.css) —— INK & ULTRAMARINE 版
+ * 任务：纸面 / 曜石面平涂 + 发丝线底边（无毛玻璃、无渐变）；文字随宿主 html[data-ds-theme] 自动切换。
+ * 宿主注入器（shells/skin.js）负责写 data-ds-theme；shadow DOM 内继承 CSS 自定义属性。 */
 :host { all: initial; }
 * { box-sizing: border-box; }
 
@@ -8,29 +10,27 @@
   display: flex;
   align-items: center;
   padding: 0 12px 0 13px;
-  background: rgba(246, 246, 247, 0.86);
-  -webkit-backdrop-filter: blur(24px) saturate(1.8);
-  backdrop-filter: blur(24px) saturate(1.8);
-  border-bottom: 0.5px solid rgba(0, 0, 0, 0.10);
-  font-family: -apple-system, "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  background: var(--ink-bg, #F3F1EA);
+  border-bottom: 1px solid var(--ink-hair-soft, rgba(23, 22, 15, 0.07));
+  font-family: var(--ink-font, -apple-system, "SF Pro Text", "Microsoft YaHei UI", "Segoe UI", sans-serif);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.01em;
-  color: rgba(0, 0, 0, 0.78);
+  color: var(--ink-text, #17160F);
   user-select: none;
   -webkit-user-select: none;
   cursor: default;
   -webkit-font-smoothing: antialiased;
 }
+.tb.inactive .title { color: var(--ink-text-3, #9B968A); }
+/* 宿主注入器写的主题属性出现在 <html> 上；这里保留 token 兼容（旧页面未打 data-ds-theme 时） */
 .tb[data-theme="dark"] {
-  background: rgba(30, 30, 32, 0.86);
-  border-bottom-color: rgba(255, 255, 255, 0.10);
-  color: rgba(255, 255, 255, 0.82);
+  background: var(--ink-bg, #0A0A0D);
+  border-bottom-color: var(--ink-hair-soft, rgba(244, 242, 234, 0.08));
+  color: var(--ink-text, #F4F2EA);
 }
-.tb.inactive .title { color: rgba(0, 0, 0, 0.34); }
-.tb[data-theme="dark"].inactive .title { color: rgba(255, 255, 255, 0.34); }
 
-/* ---------------- 红绿灯 ---------------- */
+/* 错落海拔：红绿灯用 macOS 原色，不混入 INK 强调色 */
 .lights {
   display: flex;
   align-items: center;
@@ -52,9 +52,8 @@
   cursor: default;
   display: block;
   flex: none;
-  transition: filter 0.12s ease;
+  transition: filter 0.12s cubic-bezier(0.32, 0.72, 0, 1);
 }
-/* 0.5px 内描边 + 顶部高光，模拟 macOS 按钮的玻璃质感 */
 .light::after {
   content: "";
   position: absolute;
@@ -66,17 +65,15 @@
     inset 0 1px 0.5px rgba(255, 255, 255, 0.38),
     0 0.5px 1px rgba(0, 0, 0, 0.10);
 }
-.light.close { background: linear-gradient(180deg, #ff6a60 0%, #ff5f57 52%, #f4514a 100%); }
-.light.min   { background: linear-gradient(180deg, #ffcb3d 0%, #febc2e 52%, #f0aa1e 100%); }
-.light.zoom  { background: linear-gradient(180deg, #40d45b 0%, #28c840 52%, #1fb134 100%); }
-
-.light.close:active { background: #d94a43; filter: brightness(0.94); }
-.light.min:active   { background: #e2a41c; filter: brightness(0.94); }
-.light.zoom:active  { background: #1ea532; filter: brightness(0.94); }
+.light.close { background: #FF5F57; }
+.light.min   { background: #FEBC2E; }
+.light.zoom  { background: #28C840; }
+.light.close:active { filter: brightness(0.82); }
+.light.min:active   { filter: brightness(0.82); }
+.light.zoom:active  { filter: brightness(0.82); }
 
 /* 窗口失焦：三个按钮统一变灰，不显示符号 */
-.tb.inactive .light { background: #d2d2d4; }
-.tb[data-theme="dark"].inactive .light { background: #4a4a4d; }
+.tb.inactive .light { background: var(--ink-fill-2, rgba(23, 22, 15, 0.18)); }
 .tb.inactive .light::after { box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.10); }
 .tb.inactive .glyph { opacity: 0 !important; }
 
@@ -89,21 +86,21 @@
   display: block;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.10s ease;
+  transition: opacity 0.1s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .lights:hover .glyph { opacity: 1; }
 .light:active .glyph { opacity: 1; }
 .glyph path { fill: none; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 .glyph polygon { stroke: none; }
-.g-close path { stroke: #7a0d08; }
-.g-min path   { stroke: #985700; }
-.g-zoom polygon { fill: #0b650f; }
+.g-close path { stroke: #5B0B07; }
+.g-min path   { stroke: #593600; }
+.g-zoom polygon { fill: #084A10; }
 .g-unzoom { display: none; }
 .tb.zoomed .g-zoom { display: none; }
 .tb.zoomed .g-unzoom { display: block; }
-.tb.zoomed .g-unzoom polygon { fill: #0b650f; }
+.tb.zoomed .g-unzoom polygon { fill: #084A10; }
 
-/* ---------------- 居中标题 ---------------- */
+/* 居中标题：INK 刊头式排版（英字大写字距 + 正体中文释义的混合写法由 title 文本自行承载） */
 .title {
   position: absolute;
   left: 92px;
@@ -117,6 +114,14 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: rgba(0, 0, 0, 0.78);
+  color: var(--ink-text-2, #6B675A);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 .title:empty { display: none; }
+
+.tb button:focus-visible { outline: 2px solid var(--ink-accent, #2742F5); outline-offset: 2px; border-radius: 50%; }
+
+/* INK 配色的渐变禁令：调色块一律平涂 */
+html[data-ds-theme] .light { background-image: none !important; }

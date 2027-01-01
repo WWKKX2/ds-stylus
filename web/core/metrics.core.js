@@ -12,7 +12,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var DEFAULT_CONTEXT_LIMIT = 128000;
   // 站点通过 usage_breakdown.footer.progress 直接给出上下文占用比例，
   // 因此不再给估算值硬加「系统提示」预留；保留选项供无服务端数据时覆盖。

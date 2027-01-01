@@ -5,22 +5,37 @@
 
 用 Go + WebView2 把 DeepSeek 网页端（`https://chat.deepseek.com/`）封装成 Windows 单文件 exe，并把指标插件直接内嵌进 exe（`go:embed`，页面脚本执行前注入）。**网页本身原样加载、不改写**，只额外叠加：
 
-1. 一个仿 macOS 的无边框标题栏（红绿灯、圆角、8px 边缘缩放，页面整体下移 38px 不遮挡）
-2. 一个指标状态条（默认停靠在输入框底部工具栏行），实时显示 TPS、TTFT、上下文占用、本轮输入/输出 token 等，并可展开明细面板
+1. 一个仿 macOS 的无边框标题栏（红绿灯、圆角、8px 边缘缩放，页面整体下移 38px 不遮挡）——INK 皮肤平涂版
+2. 一个指标状态条（默认停靠在输入框底部工具栏行），实时显示 TPS、TTFT、上下文占用、本轮输入/输出 token 等，并可展开明细面板——INK 平涂卡 + 发丝线
+3. 一个 INK & ULTRAMARINE（墨与群青）皮肤：把 DeepSeek 网页端本身渲染成纸感刊物效果，双主题跟随 DeepSeek 深/浅切换
 
 - 详细计划、指标口径、协议与架构：[docs/PLAN.md](./docs/PLAN.md)
 - 当前状态、已验证结果、变更日志：[docs/STATUS.md](./docs/STATUS.md)
 
-## 现况速览（2026-12-26）
+## 现况速览（2027-01-01）
 
 | 项 | 现况 |
 |---|---|
-| 交付物 | `dist/DeepSeekStylus.exe`（3.55 MiB / 3,719,168 字节，2026-12-26 11:43 构建，含图标/版本信息/清单） |
-| 版本号 | 内核指标 `metrics.core.js` VERSION `1.2.0`；Go 宿主 `internal/host/paths.go` Version `0.1.0` |
+| 交付物 | `dist/DeepSeekStylus.exe`（2027-01-01 构建，含图标/版本信息/清单） |
+| 版本号 | 内核指标 `metrics.core.js` VERSION `1.3.0`；Go 宿主 `internal/host/paths.go` Version `0.2.0` |
 | 指标通道 | 主：`XMLHttpRequest` 拦截（真站走 XHR SSE，精确 token 来自 `usage_breakdown`）；兜底：DOM 观察 |
+| INK 皮肤 | **新增**：覆盖 DeepSeek 页面背景/侧栏/消息气泡/输入框/代码块/表格/按钮/滚动条；双主题（暖纸 / 曜石）跟随 DeepSeek 主题切换；侧边栏默认展开（注入器自动检测折叠态并点击页面自带切换按钮）；发丝线 + 平涂 + 群青 `#2742F5`（深色 `#8B9BFF`）；纸感噪点 + 静态极淡径向晕染 |
 | 真站验证 | 已通过：注入、停靠、端到端一轮指标（`source:"sse"`、精确输入/输出 token、TTFT、均值 TPS、上下文 890880 上限）、`metrics.jsonl` 落盘、明细面板展开 |
 | 自动测试 | `node --test` 21 项全绿（内核 11 项、SSE/fetch 回放 6 项、XHR 回放与异常 4 项） |
-| 未做 | 主题美化（Stylus 样式仅本地参考、未内嵌）、托盘图标、自动更新、macOS/Linux |
+| 未做 | 托盘图标、自动更新、macOS/Linux |
+
+## 设计语言：INK & ULTRAMARINE（墨与群青）
+
+与成绩报告项目同名风格：暖纸 `#F3F1EA` / 曜石 `#0A0A0D` 平涂底，`#17160F` / `#F4F2EA` 墨，全站**唯一**重音群青 `#2742F5`（深色 `#8B9BFF`）；发丝线 `rgba(23,22,15,.12)` / `rgba(244,242,234,.14)`，纸感噪点 + 静态极淡径向晕染；圆角三档（卡 20 / 控件 12 / 胶囊 999）；数字 `tabular-nums`，刊头 eyebrow 11px 大写字距。
+
+皮肤 = 宿主注入器（`web/shells/skin.js`）+ 样式（`web/ui/skin.css`）：
+
+- **双主题跟随 DeepSeek**：宿主先给 `<html>` 打 `data-ds-theme="light|dark"`，皮肤/标题栏/HUD 全部读它；切换 DeepSeek 主题时自动同步。
+- **侧边栏默认展开**：宿主检测折叠态（侧栏宽度过窄）后自动点击页面自带切换按钮展开（`-debug` 模式 `host.log` 可见 `skin-sidebar` 记录）。
+- 皮肤**只动视觉**，不拦截页面逻辑；HUD 用 Shadow DOM + `all: initial` 隔离，不受皮肤影响。
+- 页面控制台执行 `__DSM__.diagnostics()` 可查看皮肤注入/主题/侧栏展开状态。
+
+排障期间不建议常开 `-debug`（会把 SSE 原文连同回答正文写进本地 `host.log`）。
 
 ## 运行与构建
 

@@ -29,6 +29,7 @@
 | M4 打包 | 完成 | `dist/DeepSeekStylus.exe` | 3.7 MB 单文件；Go 构建、注入自检、真站端到端冒烟均已通过 |
 | M5 标题栏 | 完成 | `internal/host/frame.go`、`web/ui/titlebar.*` | macOS 风格无边框窗口 + 红绿灯；页面整体下移 38px，真站实测无遮挡 |
 | M6 指标准确性 + 停靠 | 完成 | `web/adapters/sse-hook.js`、`dom-observer.js`、`metrics.core.js`、`ui/hud.*` | XHR 真实 SSE 协议解析；token/上下文取服务端精确值；TPS 口径修正；HUD 停靠输入框底部；真站实测通过 |
+| M7 INK 皮肤重写 | 完成（待本机验收视觉） | `web/ui/skin.css`、`web/shells/skin.js`、`web/ui/hud.*`、`web/ui/titlebar.*`、`internal/host/crash.go` | 皮肤覆盖全站 + HUD 重写 INK 平涂卡 + 标题栏 INK 平涂；宿主对齐 grade-report-tool 写法（Ring/崩溃现场）；侧边栏默认展开；双主题跟随 DeepSeek |
 
 ## 环境
 
@@ -76,7 +77,7 @@
 4. **沙箱与本机双击差异**：在 agent 沙箱里直接运行 `dist\DeepSeekStylus.exe` 会返回 exit 5（环境限制），验证一直用 `go run ./cmd/host`；本机双击 exe 的最终效果请直接双击确认一次。
 5. **长会话性能未实测**：超长对话下 `computeContext` 的全量 DOM 文本估算（节流 700ms）开销未压测；SSE 正常拦截时 DOM 估算只用于无服务端值时的上下文参考。
 6. **隐私注意**：正常模式只把指标数字写进 `metrics.jsonl`（另含会话 URL）；`-debug` 模式会把原始 SSE 事件（**包含模型回答正文**）分块写进本地 `host.log`（`sse-raw`），排障完建议关闭 `-debug` 或清理该日志。
-7. **遗留小项**：Go 宿主版本 `0.1.0` 与前端内核版本 `1.2.0` 不一致；`internal/host/paths.go` 顶部注释还残留「演示服务」字样（演示页早已删除，仅注释）；未初始化 git。
+7. **遗留小项**：Go 宿主版本 `0.2.0` 与前端内核版本 `1.3.0` 不一致（未强制对齐）；`internal/host/paths.go` 顶部注释还残留「演示服务」字样（演示页早已删除，仅注释）；`-debug` 模式 `host.log` 含原始 SSE 正文，排障完建议清理。
 
 ## 变更日志
 
@@ -91,4 +92,4 @@
 - 2026-12-26 M6 指标准确性：发现真站走 XHR + `event:` 行 + 路径操作协议，旧 hook 从未拦到流（真站记录全是 `source:"dom"`、`outExact:false`）。重写 `sse-hook.js`：XHR 钩子（progress/readystatechange/loadend 增量读 `responseText`）+ 新协议解析（BATCH/继承/SET fragments 差量/THINK+RESPONSE 计输出）+ `usage_breakdown` 解析（Input/Output 精确 token、`footer.progress` 上下文比例）+ 站点上下文上限读取（890880）；`accumulated_token_usage` 改为上下文语义；`metrics.core.js` v1.2.0 修正实时/平均 TPS 口径（窗口起点取首 token、最短 300ms、均值不含 TTFT、结束后保留均值），上下文服务端值优先；新增 `test/fixtures/sse-real.txt` 与 `test/xhr.test.js`，单测 21 项全绿
 - 2026-12-26 M6 停靠：HUD 默认停靠在输入框底部工具栏行（DeepThink/Search 与附件/发送之间，34px 同高，宽度自适应 w-md/w-sm/w-xs），面板改为向上弹出；拖动→自由浮动、双击→复位回停靠位；找不到输入框/空白不足时退回底部居中浮层；真站截图验证通过
 - 2026-12-26 M6 修复：DOM 兜底按整条助手 `.ds-message` 分段（THINK→RESPONSE 不切轮），React 重渲染替换节点时按文本前缀/消息数识别同一消息续接差量，SSE 流期间与收尾 8s 内不计 token；修复前每 ~2s 会多出 `source:"dom"` 假轮次；新增 `-debug -probe` 自动发送测试消息用于端到端验证；重新打包 `dist/DeepSeekStylus.exe`（3.7 MB）
-- 2026-12-26 文档整理：新增根目录 `README.md`（项目总览、现况速览、运行/构建/测试、逐文件内容地图、根目录 Stylus 参考素材清单与产品关系）；`docs/PLAN.md` 升至 v1.2（补全目录树、参考素材与产品关系说明、build.ps1 步骤与版本号现状、exe 实测体积 3.55 MiB）；`docs/STATUS.md` 新增「项目现况总览」「未验证项与已知限制」；`build/build.ps1` 测试命令改为 `node --test` 以覆盖 `xhr.test.js`
+- 2027-01-01 M7 INK & ULTRAMARINE 重写：皮肤体系（纸感/曜石双主题，群青 `#2742F5`/`#8B9BFF` 唯一重音，发丝线 + 平涂 + 纸感噪点 + 静态极淡径向晕染）注入 `chat.deepseek.com`；HUD 结构重写为 INK 平涂卡（无毛玻璃）+ 发丝线面板；标题栏换 INK 平涂并去毛玻璃；双主题跟随 DeepSeek（`<html data-ds-theme>` 单一权威，skin.js 负责写入与监测）；**侧边栏默认展开**（折叠态自动点击页面自带切换按钮）；宿主对齐 grade-report-tool 写法：环形日志 200 行 + 崩溃现场文件 `启动失败-请把此文件发给开发者.txt`；Go 0.2.0 / 内核 1.3.0；`node --test` 21/21 通过

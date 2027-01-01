@@ -1,0 +1,162 @@
+/* DS Stylus · INK & ULTRAMARINE 皮肤的宿主脚手架 (shells/skin.js)
+ * DeepSeek 网页端（chat.deepseek.com）的 INK 皮肤（ui/skin.css）
+ * 任务：
+ *  1. 在 document-created 时机把皮肤 CSS 写进 <html>（拦 <head> 之前的首绘），
+ *     同时给 <html> 打 data-ds-theme（light|dark），皮肤变量与 HUD/标题栏共用。
+ *  2. 跟随 DeepSeek 主题切换：页面自己的 data-ds-dark/light-theme 属性变化、
+ *     系统 prefers-color-scheme 兜底。
+ *  3. 诊断计数（拦截/命中/展开动作）写到宿主日志。
+ *  4. 默认展开侧边栏：页面加载完成后若检测到折叠态（侧栏宽度过窄），
+ *     自动点击页面自带的侧栏切换按钮展开。
+ * 注意：皮肤只动视觉，不拦页面逻辑。 */
+(function () {
+  'use strict';
+
+  var DSM = globalThis.__DSM__;
+  if (!DSM || DSM.installSkin) return;
+
+  var root = document.documentElement;
+
+  /* ---------------- 主题探测（宿主 webview 窗口配色 + 页面属性双重兜底） ---------------- */
+  function pageDark(doc) {
+    try {
+      var h = '';
+      if (doc) h += (doc.documentElement && (doc.documentElement.className || '') +
+        ' ' + (doc.documentElement.getAttribute('data-theme') || '') + ' ' + (doc.documentElement.getAttribute('data-ds-dark-theme') != null ? 'dark' : '') +
+        ' ' + (doc.documentElement.getAttribute('data-ds-light-theme') != null ? 'light' : '')) + ' ';
+      if (doc.body) h += String(doc.body.className || '') + ' ' + String(doc.body.getAttribute('data-theme') || '') +
+        ' ' + (doc.body.getAttribute('data-ds-dark-theme') != null ? 'dark' : '') +
+        ' ' + (doc.body.getAttribute('data-ds-light-theme') != null ? 'light' : '');
+      if (/dark/.test(h)) return true;
+      if (/light/.test(h)) return false;
+      if (doc && doc.body) {
+        var bg = getComputedStyle(doc.body).backgroundColor;
+        var m = /rgba?\(([^)]+)\)/.exec(bg || '');
+        if (m) {
+          var p = m[1].split(',').map(parseFloat);
+          if (p.length >= 3 && (p.length < 4 || p[3] > 0.5)) {
+            return (0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]) / 255 < 0.45;
+          }
+        }
+      }
+      return false;
+    } catch (e) { return false; }
+  }
+
+  var THEME_KEY = 'dsstylus.ink.theme';
+  var doc = null;
+  function current() { return root ? (root.getAttribute('data-ds-theme') || 'light') : 'light'; }
+  function setTheme(want) {
+    if (!root) return;
+    if (root.getAttribute('data-ds-theme') !== want) root.setAttribute('data-ds-theme', want);
+    try { sessionStorage.setItem(THEME_KEY, want); } catch (e) {}
+  }
+  function detectAndSet() {
+    if (!doc) doc = document;
+    setTheme(pageDark(doc) ? 'dark' : 'light');
+  }
+
+  /* ---------------- CSS 注入 ---------------- */
+  var cssText = '';
+  var cssInjected = false;
+  function injectCSS() {
+    if (cssInjected) return;
+    var t = globalThis.__DSM_SKIN_CSS__;
+    if (typeof t === 'string' && t.length) cssText = t;
+    cssInjected = true;
+    if (!cssText || !root) return;
+    var s = document.createElement('style');
+    s.id = 'dsm-ink-skin';
+    s.textContent = cssText;
+    (doc && doc.head ? doc.head : root).appendChild(s);
+  }
+
+  /* ---------------- 侧边栏默认展开 ---------------- */
+  var diag = { clicks: 0, expanded: null };
+  function sidebarRoot() {
+    var sel = [
+      '.dc04ec1d', '.ds-sidebar', '.ds-history-sidebar',
+      '[class*="sider"]', '[class*="sidebar"]', '[class*="SideBar"]'
+    ];
+    for (var i = 0; i < sel.length; i++) {
+      var el = doc.querySelector(sel[i]);
+      if (el) return el;
+    }
+    return null;
+  }
+  function sidebarExpanded() {
+    var s = sidebarRoot();
+    if (!s) return null;
+    var r = s.getBoundingClientRect();
+    // DeepSeek 折叠态约 0–64px；展开态 232–350px（参考实现 300px）
+    if (r.width >= 180) return true;
+    if (r.width < 90) return false;
+    return null; // 中态，不好判定
+  }
+  function candidateToggleButtons() {
+    var btns = Array.prototype.slice.call(doc.querySelectorAll('button'));
+    var out = [];
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      var r = b.getBoundingClientRect();
+      if (r.width < 12 || r.height < 12 || r.width > 120 || r.height > 80) continue;
+      if (r.top > 96 || r.left > 420) continue; // 左上角工具栏区域
+      if (b.className && /send|submit|primary|stop|search-toggle-off/.test(String(b.className))) continue;
+      out.push({ el: b, left: r.left, top: r.top });
+    }
+    out.sort(function (a, b2) { return a.left - b2.left; });
+    return out;
+  }
+  function log(o) {
+    try { if (typeof window.__dsmLog === 'function') window.__dsmLog(JSON.stringify(o)); } catch (e) {}
+  }
+  function ensureSidebarExpanded() {
+    var exp = sidebarExpanded();
+    if (exp !== false) { diag.expanded = exp; return; }
+    var btns = candidateToggleButtons();
+    if (!btns.length) { log({ event: 'skin-sidebar', expanded: false, clicked: null, reason: 'no-toggle-found' }); return; }
+    btns[0].el.click();
+    diag.clicks += 1;
+    diag.expanded = sidebarExpanded();
+    log({ event: 'skin-sidebar', expanded: diag.expanded, clicked: true, top: Math.round(btns[0].top), left: Math.round(btns[0].left) });
+  }
+
+  /* ---------------- 安装 ---------------- */
+  DSM.installSkin = function (engine, cfg) {
+    cfg = cfg || {};
+    var forceExpand = cfg.forceSidebarExpanded !== false;
+    doc = document;
+
+    injectCSS();
+    detectAndSet();
+
+    // 尽快打上 data-ds-theme（head 可能还没有 head 之前 documentElement 就绪）
+    try {
+      var watch = function () { detectAndSet(); };
+      var mo = new MutationObserver(watch);
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-ds-dark-theme', 'data-ds-light-theme', 'style'] });
+      if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-ds-dark-theme', 'data-ds-light-theme', 'style'] });
+    } catch (e) {}
+    try {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq.addEventListener) mq.addEventListener('change', detectAndSet);
+    } catch (e) {}
+
+    // 侧栏：页面挂载前先尝试一次，之后在 0.4s / 1.2s / 2.5s 再补几次（React 可能晚一点挂载）
+    if (forceExpand) {
+      var tries = [400, 1200, 2500];
+      for (var i = 0; i < tries.length; i++) {
+        setTimeout(ensureSidebarExpanded, tries[i]);
+      }
+    }
+
+    DSM.skin = {
+      injected: cssInjected,
+      theme: current(),
+      diag: diag,
+      diagnostics: function () {
+        return { theme: current(), sidebarExpanded: sidebarExpanded(), clicks: diag.clicks, injected: cssInjected };
+      }
+    };
+  };
+})();

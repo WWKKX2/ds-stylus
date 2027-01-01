@@ -1,4 +1,4 @@
-// Package host 负责 Windows 宿主侧能力：路径、单实例、注入包组装、指标落盘与演示服务。
+// Package host 负责 Windows 宿主侧能力：路径、单实例、注入包组装、指标落盘与崩溃现场。
 package host
 
 import (
@@ -8,7 +8,7 @@ import (
 
 const (
 	// Version 与 web/core/metrics.core.js 中的 VERSION 同步维护。
-	Version = "0.1.0"
+	Version = "0.2.0"
 	AppName = "DeepSeekStylus"
 )
 

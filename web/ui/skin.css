@@ -1,0 +1,360 @@
+/* DS Stylus · INK & ULTRAMARINE
+ * DeepSeek 网页端（chat.deepseek.com）皮肤。
+ * 任务：纸感浅色 / 曜石深色双主题；只动视觉，不拦页面逻辑。
+ * 主题通过 <html data-ds-theme="light|dark"> 切换，由宿主注入器（shells/skin.js）负责写入。
+ *
+ * —— 令牌表（与成绩报告 INK 语言同源）
+ * 浅色「纸」：底 #F3F1EA · 卡 #FFFFFF · 墨 #17160F · 群青 #2742F5 · 发丝线 rgba(23,22,15,.12)
+ * 深色「曜石」：底 #0A0A0D · 卡 #141419 · 墨 #F4F2EA · 群青 #8B9BFF · 发丝线 rgba(244,242,234,.14)
+ */
+
+/* ============ 0. 变量：纸（light） ============ */
+html[data-ds-theme='light'] {
+  --ink-bg: #F3F1EA;
+  --ink-card: #FFFFFF;
+  --ink-strong: #FFFFFF;
+  --ink-text: #17160F;
+  --ink-text-2: #6B675A;
+  --ink-text-3: #9B968A;
+  --ink-accent: #2742F5;
+  --ink-accent-2: #1D33C9;
+  --ink-accent-soft: rgba(39, 66, 245, 0.10);
+  --ink-hair: rgba(23, 22, 15, 0.12);
+  --ink-hair-soft: rgba(23, 22, 15, 0.07);
+  --ink-fill: rgba(23, 22, 15, 0.045);
+  --ink-fill-2: rgba(23, 22, 15, 0.08);
+  --ink-inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  --ink-shadow: 0 1px 2px rgba(24, 21, 10, 0.05), 0 14px 34px -20px rgba(24, 21, 10, 0.22);
+  --ink-shadow-2: 0 2px 4px rgba(24, 21, 10, 0.06), 0 26px 52px -22px rgba(24, 21, 10, 0.30);
+  --ink-ok: #2F9E63;
+  --ink-warn: #D98324;
+  --ink-danger: #E5484D;
+  --ink-code-bg: #ECEAE3;
+  --ink-wash: rgba(201, 162, 39, 0.07);
+}
+
+/* ============ 0b. 变量：曜石（dark） ============ */
+html[data-ds-theme='dark'] {
+  --ink-bg: #0A0A0D;
+  --ink-card: #141419;
+  --ink-strong: #18181F;
+  --ink-text: #F4F2EA;
+  --ink-text-2: #A8A498;
+  --ink-text-3: #6E6B60;
+  --ink-accent: #8B9BFF;
+  --ink-accent-2: #A5B1FF;
+  --ink-accent-soft: rgba(139, 155, 255, 0.16);
+  --ink-hair: rgba(244, 242, 234, 0.14);
+  --ink-hair-soft: rgba(244, 242, 234, 0.08);
+  --ink-fill: rgba(244, 242, 234, 0.06);
+  --ink-fill-2: rgba(244, 242, 234, 0.10);
+  --ink-inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --ink-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 36px -20px rgba(0, 0, 0, 0.7);
+  --ink-shadow-2: 0 2px 4px rgba(0, 0, 0, 0.55), 0 28px 56px -22px rgba(0, 0, 0, 0.85);
+  --ink-ok: #7ef0a2;
+  --ink-warn: #ffcf7a;
+  --ink-danger: #ff8d8d;
+  --ink-code-bg: #101018;
+  --ink-wash: rgba(139, 155, 255, 0.05);
+}
+
+/* 宿主注入器打 data-ds-theme 之前，DeepSeek 自带的 data-ds-*-theme 直接可用 */
+html:not([data-ds-theme])[data-ds-dark-theme] { --ink-bg: #0A0A0D; --ink-card: #141419; --ink-text: #F4F2EA; }
+html:not([data-ds-theme])[data-ds-light-theme] { --ink-bg: #F3F1EA; --ink-card: #FFFFFF; --ink-text: #17160F; }
+
+:root {
+  --ink-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ink-mono: "Cascadia Mono", Consolas, ui-monospace, "SF Mono", monospace;
+  --ink-num: "Segoe UI Variable Display", ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+  --ink-radius: 20px;
+  --ink-control: 12px;
+  --ink-pill: 999px;
+}
+
+/* ============ 1. 全局基底 ============ */
+body {
+  font-family: var(--ink-font) !important;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-text) !important;
+  background: var(--ink-bg) !important;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "ss01" on, "ss02" on, "tnum" on;
+
+  /* 覆盖 DeepSeek 自己的 alias 变量，主站会随之改底色（双重保险） */
+  --dsr-bg: var(--ink-bg) !important;
+  --dsr-side-bg: var(--ink-card) !important;
+  --dsr-input-bg: var(--ink-strong) !important;
+  --dsw-alias-bg-base: transparent !important;
+  --dsw-alias-brand-primary: var(--ink-accent) !important;
+  --dsw-alias-button-primary-hover: var(--ink-accent-2) !important;
+  --dsw-static-neutral-bluish-900: transparent !important;
+  --ds-md-code-banner-background-color: var(--ink-code-bg) !important;
+}
+
+/* 渐变禁令：主题容器一律平涂 */
+.ds-theme > div,
+.ds-chat-container,
+.ds-main-content,
+.ds-theme {
+  background: transparent !important;
+}
+
+/* 静态极淡径向晕染（ink 饰，不漂浮光斑） */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 88% -10%, var(--ink-accent-soft), transparent 62%),
+    radial-gradient(760px 460px at -12% 112%, var(--ink-wash), transparent 60%);
+}
+
+/* 纸感噪点（静态 feTurbulence，浅 5% / 深 7%） */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+html[data-ds-theme='dark'] body::after { opacity: 0.07; }
+
+::selection { background: var(--ink-accent-soft); }
+:focus-visible { outline: 2px solid var(--ink-accent) !important; outline-offset: 2px; border-radius: 6px; }
+
+/* ============ 2. 侧边栏（eyebrow 分组 · 发丝线 · 群青 hover） ============ */
+.dc04ec1d, .ds-sidebar, .ds-history-sidebar {
+  --local-sider-width: 300px !important;
+  background: var(--ink-card) !important;
+  border-right: 1px solid var(--ink-hair-soft) !important;
+}
+.b8812f16, ._2be88ba { background: transparent !important; }
+
+/* 历史会话行：平涂，悬停内阴影加深 + 群青左缘 */
+._546d736 {
+  background: transparent !important;
+  border-radius: var(--ink-control) !important;
+  transition: background 160ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+._546d736:hover {
+  background: var(--ink-fill) !important;
+  box-shadow: inset 2px 0 0 var(--ink-accent);
+}
+._546d736 ._254829d { background: transparent !important; }
+.c08e6e93, ._546d736 .c08e6e93 { color: var(--ink-text-2) !important; }
+._546d736:hover .c08e6e93, ._546d736:hover .c08e6e93 { color: var(--ink-text) !important; }
+.ds-chat-history-item__title { color: var(--ink-text-2) !important; }
+
+/* 会话分组标题 · 刊头 eyebrow */
+.ds-history-header, .ds-sidebar-title, [class*='history-header'] {
+  font-size: 11px !important;
+  font-weight: 650 !important;
+  letter-spacing: 2.6px !important;
+  text-transform: uppercase !important;
+  color: var(--ink-text-3) !important;
+}
+
+/* 新建会话等主行动入口：群青轮廓胶囊 */
+.ds-sidebar button, .ds-history-sidebar button {
+  border-radius: var(--ink-control) !important;
+}
+
+/* ============ 3. 消息区 ============ */
+.ds-message,
+.ds-chat-message,
+.ds-message-content,
+.ds-assistant-message-main-content,
+.fbb737a4,
+.dd442025 {
+  color: var(--ink-text) !important;
+}
+
+/* 用户气泡：墨 5% 平涂 + 发丝线边 + 大圆角（唯一重音留给 CTA） */
+.ds-message-user .ds-markdown,
+.ds-user-message .ds-markdown,
+.ds-message-user > div > div,
+.ds-user-message > div > div {
+  background: var(--ink-fill-2) !important;
+  border: 1px solid var(--ink-hair-soft) !important;
+  border-radius: var(--ink-radius) !important;
+}
+
+/* 思考/推理块：左置 2px 群青细线 + 极小字号 */
+.ds-thinking-content, .ds-reasoning-content {
+  border-left: 2px solid var(--ink-accent) !important;
+  background: var(--ink-accent-soft) !important;
+  border-radius: 0 var(--ink-control) var(--ink-control) 0 !important;
+}
+.ds-thinking-content, .ds-reasoning-content, .ds-thinking-content * {
+  color: var(--ink-text-2) !important;
+}
+
+/* ============ 4. Markdown 排版（书籍级层次：尺度对比） ============ */
+.ds-markdown h1, .ds-markdown h2, .ds-markdown h3,
+.ds-markdown h4 {
+  color: var(--ink-text) !important;
+  letter-spacing: -0.02em;
+}
+.ds-markdown h1 { font-size: 28px; font-weight: 800; }
+.ds-markdown h2 { font-size: 21px; font-weight: 700; }
+.ds-markdown h3 { font-size: 16px; font-weight: 700; }
+.ds-markdown p, .ds-markdown li { color: var(--ink-text) !important; }
+.ds-markdown a { color: var(--ink-accent) !important; text-decoration: none; border-bottom: 1px solid var(--ink-accent-soft); }
+.ds-markdown a:hover { color: var(--ink-accent-2) !important; border-bottom-color: var(--ink-accent); }
+.ds-markdown blockquote {
+  border-left: 2px solid var(--ink-accent) !important;
+  margin-left: 0 !important;
+  padding-left: 14px !important;
+  color: var(--ink-text-2) !important;
+}
+
+/* 行内代码：暖芯胶囊 */
+.ds-markdown code {
+  font-family: var(--ink-mono) !important;
+  font-size: 0.88em;
+  background: var(--ink-code-bg) !important;
+  border: 1px solid var(--ink-hair-soft) !important;
+  border-radius: 6px !important;
+  padding: 1px 5px !important;
+  color: var(--ink-text) !important;
+  word-break: break-word;
+}
+
+/* 代码块：深纸平涂 + 发丝线 + 圆角（横滚条 ink 细化） */
+.md-code-block, .ds-markdown pre {
+  background: var(--ink-code-bg) !important;
+  border: 1px solid var(--ink-hair) !important;
+  border-radius: var(--ink-control) !important;
+  box-shadow: var(--ink-inset-hi);
+}
+.md-code-block code, .ds-markdown pre code {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--ink-text) !important;
+}
+
+/* 表格：发丝线 + 刊物式表头（eyebrow 小字） */
+.ds-markdown table {
+  display: block !important;
+  overflow-x: auto !important;
+  border-collapse: collapse !important;
+  font-variant-numeric: tabular-nums;
+}
+.ds-markdown th, .ds-markdown td {
+  border: 1px solid var(--ink-hair-soft) !important;
+  padding: 8px 12px !important;
+}
+.ds-markdown th {
+  background: var(--ink-fill) !important;
+  font-size: 11px !important;
+  font-weight: 650 !important;
+  letter-spacing: 1.6px !important;
+  text-transform: uppercase;
+  color: var(--ink-text-3) !important;
+}
+.ds-markdown tr:nth-child(even) td { background: var(--ink-fill); }
+
+/* ============ 5. 输入框（唯一交互焦点：群青聚焦环） ============ */
+.ds-input-box, .ds-chat-input-area, .ds-input-area-wrapper, .ds-textarea-wrapper {
+  background: transparent !important;
+}
+.ds-chat-input-area .ds-markdown,
+.ds-input-box {
+  background: var(--ink-strong) !important;
+  border: 1px solid var(--ink-hair) !important;
+  border-radius: var(--ink-radius) !important;
+  box-shadow: var(--ink-shadow), var(--ink-inset-hi) !important;
+  transition: border-color 160ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 160ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+.ds-chat-input-area .ds-markdown:focus-within,
+.ds-input-box:focus-within {
+  border-color: var(--ink-accent) !important;
+  box-shadow: 0 0 0 3px var(--ink-accent-soft), var(--ink-shadow) !important;
+}
+.ds-chat-input-area textarea,
+.ds-input-box textarea,
+textarea {
+  color: var(--ink-text) !important;
+  background: transparent !important;
+}
+.ds-chat-input-area textarea::placeholder,
+.ds-input-box textarea::placeholder,
+textarea::placeholder {
+  color: var(--ink-text-3) !important;
+}
+
+/* DeepThink / Search 开关：胶囊，选中态墨反转（唯一重音留给 CTA） */
+.ds-toggle-button {
+  border: 1px solid var(--ink-hair) !important;
+  border-radius: var(--ink-pill) !important;
+  background: transparent !important;
+  color: var(--ink-text-2) !important;
+  transition: background 160ms cubic-bezier(0.4, 0, 0.2, 1), color 160ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.ds-toggle-button:hover { background: var(--ink-fill) !important; }
+.ds-toggle-button--selected {
+  background: var(--ink-text) !important;
+  border-color: var(--ink-text) !important;
+  color: var(--ink-bg) !important;
+}
+.ds-toggle-button--selected * { color: var(--ink-bg) !important; }
+
+/* 发送 / 停止：群青 CTA（全站唯一重音） */
+.ds-button--primary {
+  background: var(--ink-accent) !important;
+  color: #FFFFFF !important;
+  border: 0 !important;
+  border-radius: var(--ink-control) !important;
+  box-shadow: 0 18px 34px -18px var(--ink-accent) !important;
+  transition: transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1), background 160ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+.ds-button--primary:hover { background: var(--ink-accent-2) !important; transform: translateY(-1px); }
+.ds-button--primary:active { transform: scale(0.96); }
+html[data-ds-theme='dark'] .ds-button--primary { color: #0A0A0D !important; }
+
+/* 通用按钮：纸上幽灵按钮 */
+.ds-button {
+  border-radius: var(--ink-control) !important;
+  border: 1px solid var(--ink-hair) !important;
+  background: var(--ink-fill) !important;
+  color: var(--ink-text) !important;
+}
+.ds-button:hover { background: var(--ink-fill-2) !important; }
+
+/* ============ 6. 模型单选组（快速 / 专家 / 识图） ============ */
+[role='radiogroup'] [role='radio'],
+._9f2341b {
+  border-radius: var(--ink-pill) !important;
+  color: var(--ink-text-2) !important;
+}
+[role='radiogroup'] [role='radio'][aria-checked='true'],
+._9f2341b._31a22b0 {
+  background: var(--ink-accent-soft) !important;
+  color: var(--ink-accent) !important;
+}
+
+/* ============ 7. 滚动条（ink 细化） ============ */
+::-webkit-scrollbar { width: 6px !important; height: 6px !important; }
+::-webkit-scrollbar-track { background: transparent !important; }
+::-webkit-scrollbar-thumb { background: var(--ink-fill-2) !important; border-radius: 999px !important; }
+::-webkit-scrollbar-thumb:hover { background: var(--ink-hair) !important; }
+.ds-scroll-area__gutters .ds-scroll-area__horizontal-bar,
+.ds-scroll-area__gutters .ds-scroll-area__vertical-bar {
+  display: none !important;
+}
+
+/* ============ 8. 动效纪律 ============ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

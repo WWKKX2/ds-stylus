@@ -9,7 +9,8 @@
     selectors: { assistant: '.ds-markdown', user: '.ds-message' },
     theme: '',
     hudBottom: 108,
-    probe: false
+    probe: false,
+    forceSidebarExpanded: true
   }, globalThis.__DSM_CONFIG__ || {});
 
   // 只在 chat.deepseek.com 生效，其他页面原样放行
@@ -36,6 +37,7 @@
     }
   }
 
+  step('skin', function () { DSM.installSkin(engine, cfg); });
   step('sse-hook', function () { DSM.installSSEHook(engine, cfg); });
   step('dom-observer', function () { DSM.installDOMObserver(engine, cfg); });
   step('titlebar', function () { DSM.installTitlebar(engine, cfg); });
@@ -47,7 +49,8 @@
   report({
     event: 'boot', url: location.href, version: DSM.VERSION,
     engine: !!DSM.engine, hud: !!(DSM.hud && DSM.hud.host), sse: !!DSM.installSSEHook,
-    titlebar: !!(DSM.titlebar && DSM.titlebar.host)
+    titlebar: !!(DSM.titlebar && DSM.titlebar.host),
+    skin: { injected: !!(DSM.skin && DSM.skin.injected), theme: DSM.skin && DSM.skin.theme }
   });
 
   /* 每轮结束把指标交给 Go 宿主落盘（未绑定则跳过） */
@@ -118,7 +121,8 @@
         raw: (sse.raw || []).slice(-10)
       },
       dom: d.dom || {},
-      selectors: cfg.selectors
+      selectors: cfg.selectors,
+      skin: DSM.skin && DSM.skin.diagnostics ? DSM.skin.diagnostics() : null
     };
   };
 })();

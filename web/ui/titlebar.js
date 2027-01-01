@@ -335,26 +335,34 @@
       return [parseFloat(p[0]), parseFloat(p[1]), parseFloat(p[2]), p.length > 3 ? parseFloat(p[3]) : 1];
     }
     function detectTheme() {
-      var dark = false;
-      try {
-        var attr = (document.documentElement.getAttribute('data-theme') || '') + ' ' +
-                   (document.body ? (document.body.getAttribute('data-theme') || '') : '');
-        var cls = (document.documentElement.className || '') + ' ' + (document.body ? document.body.className : '');
-        if (/dark/i.test(attr) || /(^|\s|-)dark(\s|$|-)/i.test(cls)) dark = true;
-        var bg = null;
-        var cands = [document.body, document.documentElement];
-        for (var i = 0; i < cands.length && !bg; i++) {
-          if (!cands[i]) continue;
-          var c = parseRGB(getComputedStyle(cands[i]).backgroundColor);
-          if (c && c[3] > 0.5) bg = c;
-        }
-        if (bg) dark = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255 < 0.45;
-      } catch (e) {}
-      var want = dark ? 'dark' : 'light';
+      // 宿主注入器（shells/skin.js）负责写 html[data-ds-theme]；优先直接采用
+      var h = '';
+      try { h = document.documentElement.getAttribute('data-ds-theme') || ''; } catch (e) {}
+      var want;
+      if (h === 'dark' || h === 'light') want = h;
+      else {
+        var dark = false;
+        try {
+          var attr = (document.documentElement.getAttribute('data-theme') || '') + ' ' +
+                     (document.body ? (document.body.getAttribute('data-theme') || '') : '');
+          var cls = (document.documentElement.className || '') + ' ' + (document.body ? document.body.className : '');
+          if (/dark/i.test(attr) || /(^|\s|-)dark(\s|$|-)/i.test(cls)) dark = true;
+          var bg = null;
+          var cands = [document.body, document.documentElement];
+          for (var i = 0; i < cands.length && !bg; i++) {
+            if (!cands[i]) continue;
+            var c = parseRGB(getComputedStyle(cands[i]).backgroundColor);
+            if (c && c[3] > 0.5) bg = c;
+          }
+          if (bg) dark = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255 < 0.45;
+        } catch (e) {}
+        want = dark ? 'dark' : 'light';
+      }
       if (tb.getAttribute('data-theme') !== want) tb.setAttribute('data-theme', want);
     }
     detectTheme();
     setInterval(detectTheme, 1200);
+    detectTheme();
     try {
       var mq = window.matchMedia('(prefers-color-scheme: dark)');
       if (mq.addEventListener) mq.addEventListener('change', detectTheme);
