@@ -1,6 +1,6 @@
 # DS Stylus · 状态看板
 
-> 更新于 2026-12-26（v1.2.0）。计划与口径见 [PLAN.md](./PLAN.md)。
+> 更新于 2027-01-01（v1.3.0 / Go 0.2.0，INK & ULTRAMARINE 皮肤重写进行中，视觉联调未完成）。计划与口径见 [PLAN.md](./PLAN.md)。
 
 ## 定位（再次确认）
 
@@ -8,14 +8,46 @@
 - 唯一的改动是在页面脚本执行前注入一段脚本，往页面里挂一个 Shadow DOM 的 HUD 浮层，用来显示指标
 - 之前用于离线验证的本地模拟页已删除，产品代码里没有任何模拟站点的东西
 
-## 项目现况总览（2026-12-26 13:00）
+## M7 INK & ULTRAMARINE 皮肤的调试记录（2027-01-01）
+
+### 目标
+把 DeepSeek 网页端（`chat.deepseek.com`）整体换成 INK & ULTRAMARINE（墨与群青）皮肤：暖纸 `#F3F1EA` / 曜石 `#0A0A0D` 平涂底，`#17160F` / `#F4F2EA` 墨，全站**唯一**重音群青 `#2742F5`（深色 `#8B9BFF`）；发丝线 `rgba(23,22,15,.12)` / `rgba(244,242,234,.14)`，纸感噪点 + 静态极淡径向晕染；圆角三档（卡 20 / 控件 12 / 胶囊 999）；数字 `tabular-nums`，刊头 eyebrow 11px 大写字距。双主题跟随 DeepSeek（`<html data-ds-theme="light|dark">` 单一权威，skin.js 负责写入与监测）。
+
+### 实现方式
+宿主注入器（`web/shells/skin.js`）+ 样式（`web/ui/skin.css`）：document-created 时机注入 `<style id="dsm-ink-skin">`，跟随 DeepSeek 主题切换，侧边栏默认展开（折叠态自动点击页面自带切换按钮）；HUD 结构重写为 INK 平涂卡 + 发丝线面板；标题栏换 INK 平涂（去掉毛玻璃、macOS 流光渐变），红绿灯原色保留；宿主对齐 grade-report-tool 写法（Ring/崩溃现场）。
+
+### 时间线
+- M7 实现：代码完成，`node --test` 21/21 通过，真站运行起来 `host.log` 显示皮肤注入成功（`boot ... skin:{injected:true, theme:"light"}`），但**用户肉眼看不到任何变化**
+- M7.1 钉尾 + 特异性提升：`<style>` 钉在 `<head>` 末尾最后一个子节点 + `MutationObserver`；body 级规则加 `html[data-ds-theme]` 专属选择器。用户反映"依旧不行"
+- M7.2 head 存在才挂载：经 mock DOM 验证——document-created 时 `<head>` 不存在的话，`<style>` 会挂到 `<html>` 上，浏览器不应用。改为等 `<head>` 出现再挂、`MutationObserver`/`DOMContentLoaded`/`setInterval(700ms)` 兜底双保险。`diagnostics().skin.styleInHead` 从 false → true
+- M7.3 html 底色：给 `<html>` 本身画上 ink 色，防止组件 opaque 层盖住。用户:"变了但不多"
+- M7.4 强制挂载路径：全生命周期覆盖 + `diagnostics().skin` 新增 `styleInHead` / `styleParent` / `cssBytes`
+- M7.5 内联 `!important` 兜底：用户证据——`body` 背景 `rgb(255, 255, 255)`，`--dsw-alias-bg-base` 解析为 `#fff`——DeepSeek 用 `element.style.setProperty(..., '!important')` 自己写变量/背景，样式表里的 `!important` 永远赢不了内联。改为 JS 内联 `!important` 覆盖 `<html>`/`body` 背景及 10 个 DeepSeek 变量；DOMContentLoaded + load + 200/800/2000/4000ms 五次补刀。用户反馈："配色变得诡异……整体/融合感差、某些区域完全没变"
+
+### 结论与下一步
+- 皮肤**已成功注入并挂载**（`styleInHead: true`，cssBytes 约 13K），但**大面积配色仍未被正确覆盖**，用户反馈"诡异/拼凑感强"
+- 待用户提供体检数据（`--d*` 变量清单 dump），一次性把整套 DeepSeek token 翻到底。执行方式：exe 以 `-debug` 模式启动 → DevTools Console 执行：
+  ```js
+  (() => { const s = getComputedStyle(document.body); return [...s].filter(p => p.startsWith('--')).map(p => p + ': ' + (s.getPropertyValue(p) || '').trim()).join('\n'); })()
+  ```
+- 最小验证（若用户不想"赌"全量翻 token）：只保留背景 + 文本色的 paper 化，放弃全站重塑——融合感最强、风险最低
+
+### 诊断工作流（下次排查皮肤问题照这里跑）
+1. `dist\DeepSeekStylus.exe -debug`（快捷方式目标末尾加 ` -debug`）
+2. 右键 → 检查 → Console 里执行 `__DSM__.diagnostics()`
+3. 关键字段：`skin.injected` / `skin.styleParent` / `skin.styleInHead` / `skin.cssBytes` / `skin.painted`（内联覆盖） / `skin.theme` / `skin.sidebarExpanded` / `skin.clicks`
+4. `host.log`（`%LOCALAPPDATA%\DeepSeekStylus\host.log`）每次启动有 `boot`（含 `skin` 摘要），`skin-mount`（挂载位置及字节数），`skin-sidebar`（sidebar 自动展开点击记录）
+5. 内联样式被压住时，DevTools → Elements → `<body style="...">` 里会直接看到 `background: var(--ink-bg) !important;` 等我们的覆盖是否成功；DeepSeek 若重写，则我们的覆盖被替换/删除
+6. 浏览器的 `__DSM__` 只在 `chat.deepseek.com` 生效，主页里输入 `__DSM__.diagnostics()` 无效（以 `chat.deepseek.com` 会话为准）；普通浏览器的 DevTools 也看不到 `__DSM__`（注入走 exe 的 WebView2 AddScriptToExecuteOnDocumentCreated，只在 exe 窗口里生效）
+
+（2026-12-26 13:00）
 
 - **交付物**：`dist/DeepSeekStylus.exe`，3,719,168 字节（3.55 MiB），2026-12-26 11:43 用 `go build -trimpath -ldflags "-s -w -H=windowsgui"` 构建，含 DeepSeek 鲸鱼图标（7 档，IconId 32512）、版本信息、PerMonitorV2 清单，内嵌全部注入脚本与样式。
 - **版本号**：前端指标内核 `web/core/metrics.core.js` VERSION `1.2.0`；Go 宿主 `internal/host/paths.go` Version `0.1.0`（两者尚未对齐）。
 - **产品形态**：单 exe 直接加载真实 `https://chat.deepseek.com/`，只注入三块东西：① 指标内核与 SSE/DOM 适配器 ② macOS 风格标题栏（页面整体下移 38px，不遮挡）③ 指标状态条（默认停靠输入框底部工具栏行 + 向上弹出明细面板）。不修改网页业务逻辑、不拦截或篡改请求内容、不上传任何数据。
 - **代码规模**（不含参考素材）：Go 约 1,000 行（`main.go` 149 + `internal/host` 757 + `build/icotool`），注入前端 JS/CSS 约 2,940 行（内核 494、SSE 适配 659、DOM 适配 245、HUD 553+198、标题栏 370+122、启动脚本 124），JS 测试约 490 行（21 个用例）。逐文件行数与职责见 [README.md](../README.md)。
 - **测试与构建状态**：`node --test` 21/21 通过（core 11、sse 6、xhr 4）；`go vet ./...` 通过。`build/build.ps1` 的测试步骤已从只跑 core+sse 改为 `node --test`（覆盖全部测试文件）。
-- **版本控制**：目录当前**不是 git 仓库**（无 `.git`），靠文件备份与本文档变更日志追踪历史。
+- **版本控制**：目录已初始化为 git 仓库，本地 `main` 与 GitHub 远端 `https://github.com/WWKKX2/ds-stylus`（public, MIT, topics: deepseek, windows, webview2, golang, desktop-app, hud, metrics, unofficial）提交哈希一致（`main` HEAD = `93ca35f`，"M7.5: inline !important paint overrides"）。本机直连 `github.com:443` 不通，通过 GitHub REST API 推送；本地提交与远端逐对象重建，哈希一致
 - **根目录参考素材（未集成）**：一批 Stylus 主题（Elegence、Light Elegant、Dark Purple Glassmorphism、Matugen-Pink、Apple Elegant）和动态模糊滚动脚本（`.user.css` + `.user.js` 配对两套、纯 CSS `scroll-timeline` 版一套、`.styl` 源码、CodePen 存档 HTML）。它们是参考资料，**不参与 `go:embed`、不会被打包或注入**；逐个说明见 [README.md](../README.md) 与 [PLAN.md](./PLAN.md) §7。
 
 ## 里程碑
@@ -29,7 +61,13 @@
 | M4 打包 | 完成 | `dist/DeepSeekStylus.exe` | 3.7 MB 单文件；Go 构建、注入自检、真站端到端冒烟均已通过 |
 | M5 标题栏 | 完成 | `internal/host/frame.go`、`web/ui/titlebar.*` | macOS 风格无边框窗口 + 红绿灯；页面整体下移 38px，真站实测无遮挡 |
 | M6 指标准确性 + 停靠 | 完成 | `web/adapters/sse-hook.js`、`dom-observer.js`、`metrics.core.js`、`ui/hud.*` | XHR 真实 SSE 协议解析；token/上下文取服务端精确值；TPS 口径修正；HUD 停靠输入框底部；真站实测通过 |
-| M7 INK 皮肤重写 | 完成（待本机验收视觉） | `web/ui/skin.css`、`web/shells/skin.js`、`web/ui/hud.*`、`web/ui/titlebar.*`、`internal/host/crash.go` | 皮肤覆盖全站 + HUD 重写 INK 平涂卡 + 标题栏 INK 平涂；宿主对齐 grade-report-tool 写法（Ring/崩溃现场）；侧边栏默认展开；双主题跟随 DeepSeek |
+| M7 INK 皮肤重写 | 完成（代码）· 部分生效（运行时）· 视觉未验收 | `web/ui/skin.css`、`web/shells/skin.js`、`web/ui/hud.*`、`web/ui/titlebar.*`、`internal/host/crash.go` | 皮肤挂进 `<head>`、双主题探测、侧边栏自动展开都 OK；但页面大面积配色仍未被正确覆盖，用户反馈"诡异/拼凑感强" |
+| M7.1 钉尾 + 特异性提升 | 完成 | skin.js、skin.css | `<style>` 钉在 `<head>` 末尾最后一个子节点 + `MutationObserver`；body 级规则加 `html[data-ds-theme]` 专属选择器 |
+| M7.2 head 存在才挂载 | 完成（mock 验证） | skin.js | document-created 时 `<head>` 不存在的话，`<style>` 挂到 `<html>` 上浏览器不应用；改为等 `<head>` 出现再挂、`MutationObserver`/`DOMContentLoaded`/`setInterval(700ms)` 兜底双保险；mock DOM 跑了真实代码路径：head 出现后样式正确进 `HEAD` |
+| M7.3 html 底色 | 完成 | skin.css | `<html>` 背景也画上 ink 色，防止组件 opaque 层盖住 |
+| M7.4 强制挂载路径 | 完成 | skin.js | 挂载时机全生命周期覆盖（document created / observer / DOMContentLoaded / load / 700ms 定时器）；`diagnostics().skin` 新增 `styleInHead` / `styleParent` / `cssBytes` |
+| M7.5 内联 `!important` 兜底 | 完成 | skin.js | 用户证据：`body` 背景 `rgb(255,255,255)`，`--dsw-alias-bg-base` 解析为 `#fff`——DeepSeek 用 `element.style.setProperty(..., '!important')` 自己写变量/背景，样式表里的 `!important` 永远赢不了内联。改为 JS 内联 `!important` 直接覆盖 `<html>`/`body` 背景及 10 个 DeepSeek 变量；DOMContentLoaded + load + 200/800/2000/4000ms 五次补刀 |
+| M7.6（下一步）全量 token 重写 | 待开始 | skin.css | 等用户报告体检结果（变量 dump）后，把整套 DeepSeek token 一次性翻到底，或者至少把融合感做成一套干净的纸墨配色 |
 
 ## 环境
 
@@ -92,4 +130,4 @@
 - 2026-12-26 M6 指标准确性：发现真站走 XHR + `event:` 行 + 路径操作协议，旧 hook 从未拦到流（真站记录全是 `source:"dom"`、`outExact:false`）。重写 `sse-hook.js`：XHR 钩子（progress/readystatechange/loadend 增量读 `responseText`）+ 新协议解析（BATCH/继承/SET fragments 差量/THINK+RESPONSE 计输出）+ `usage_breakdown` 解析（Input/Output 精确 token、`footer.progress` 上下文比例）+ 站点上下文上限读取（890880）；`accumulated_token_usage` 改为上下文语义；`metrics.core.js` v1.2.0 修正实时/平均 TPS 口径（窗口起点取首 token、最短 300ms、均值不含 TTFT、结束后保留均值），上下文服务端值优先；新增 `test/fixtures/sse-real.txt` 与 `test/xhr.test.js`，单测 21 项全绿
 - 2026-12-26 M6 停靠：HUD 默认停靠在输入框底部工具栏行（DeepThink/Search 与附件/发送之间，34px 同高，宽度自适应 w-md/w-sm/w-xs），面板改为向上弹出；拖动→自由浮动、双击→复位回停靠位；找不到输入框/空白不足时退回底部居中浮层；真站截图验证通过
 - 2026-12-26 M6 修复：DOM 兜底按整条助手 `.ds-message` 分段（THINK→RESPONSE 不切轮），React 重渲染替换节点时按文本前缀/消息数识别同一消息续接差量，SSE 流期间与收尾 8s 内不计 token；修复前每 ~2s 会多出 `source:"dom"` 假轮次；新增 `-debug -probe` 自动发送测试消息用于端到端验证；重新打包 `dist/DeepSeekStylus.exe`（3.7 MB）
-- 2027-01-01 M7 INK & ULTRAMARINE 重写：皮肤体系（纸感/曜石双主题，群青 `#2742F5`/`#8B9BFF` 唯一重音，发丝线 + 平涂 + 纸感噪点 + 静态极淡径向晕染）注入 `chat.deepseek.com`；HUD 结构重写为 INK 平涂卡（无毛玻璃）+ 发丝线面板；标题栏换 INK 平涂并去毛玻璃；双主题跟随 DeepSeek（`<html data-ds-theme>` 单一权威，skin.js 负责写入与监测）；**侧边栏默认展开**（折叠态自动点击页面自带切换按钮）；宿主对齐 grade-report-tool 写法：环形日志 200 行 + 崩溃现场文件 `启动失败-请把此文件发给开发者.txt`；Go 0.2.0 / 内核 1.3.0；`node --test` 21/21 通过
+- 2027-01-01 M7.5：**内联 `!important` 兜底**——`body` 背景 `rgb(255, 255, 255)`、`--dsw-alias-bg-base` 解析为 `#fff`，证实 DeepSeek 用 `element.style.setProperty(..., '!important')` 自己写变量/背景，样式表里的 `!important` 压不过内联 `!important`。M7.5 后：JS 内联 `!important` 覆盖 `<html>`/`body` 背景 + DeepSeek 变量；DOMContentLoaded + load + 200/800/2000/4000ms 五次补刀。用户反馈："配色变得诡异……整体/融合感差、某些区域完全没变"
