@@ -62,16 +62,26 @@
   var cssInjected = false;
   var styleEl = null;
   function ensureStyle() {
-    if (styleEl) return;
-    var host = (doc || document) && (doc.head || document.head);
-    if (!host) return; // head 还没解析到：parse 到 head 标签时 observer 会再调
+    if (styleEl) { pinStyle(); return true; }
+    var d = doc || document;
+    var host = (d && d.head) || (document && document.head);
+    if (!host) {
+      // 兜底：head 还不存在时，先挂到 <body> —— 浏览器一样应用 body 里的 <style>；
+      // head 出现后 observer/interval 会把它搬进 head 并钉尾。
+      host = (d && d.body) || document.body;
+      if (!host) return false;
+    }
     var t = globalThis.__DSM_SKIN_CSS__;
     if (typeof t === 'string' && t.length) cssText = t;
     var s = document.createElement('style');
     s.id = 'dsm-ink-skin';
+    s.type = 'text/css';
     s.textContent = cssText;
     host.appendChild(s);
     styleEl = s;
+    pinStyle();
+    log({ event: 'skin-mount', where: host.tagName, bytes: cssText.length });
+    return true;
   }
   function injectCSS() {
     if (cssInjected) return;
@@ -90,9 +100,14 @@
   // 把自己的 style 移动到 head 末尾，保证我们的覆盖规则压过站点样式。
   function pinStyle() {
     if (!styleEl) return;
-    var host = (doc || document) && (doc.head || document.head);
-    if (!host) return;
-    if (host.lastChild !== styleEl) host.appendChild(styleEl);
+    var d = doc || document;
+    var host = (d && d.head) || document.head;
+    if (!host) {
+      // head 还没补回来：保持 style 在 <body> 里（浏览器应用 body 里的 style 不受影响）
+      return;
+    }
+    if (styleEl.parentNode !== host) host.appendChild(styleEl);
+    else if (host.lastChild !== styleEl) host.appendChild(styleEl);
   }
 
   /* ---------------- 侧边栏默认展开 ---------------- */
@@ -185,12 +200,20 @@
       }
     }
 
+    // 尽快打上 data-ds-theme（head 可能还没有 head 之前 documentElement 就绪）
+    try {
+      setInterval(ensureStyle, 700);
+      var h2 = (doc && doc.head) || root;
+      var mo2 = new MutationObserver(ensureStyle);
+      mo2.observe(h2, { childList: true, subtree: true });
+    } catch (e) {}
+
     DSM.skin = {
       injected: cssInjected,
       theme: current(),
       diag: diag,
       diagnostics: function () {
-        return { theme: current(), sidebarExpanded: sidebarExpanded(), clicks: diag.clicks, injected: cssInjected, styleInHead: !!(styleEl && styleEl.parentNode && styleEl.parentNode.tagName === 'HEAD') };
+        return { theme: current(), sidebarExpanded: sidebarExpanded(), clicks: diag.clicks, injected: cssInjected, cssBytes: cssText.length, styleParent: (styleEl && styleEl.parentNode) ? styleEl.parentNode.tagName : null, styleInHead: !!(styleEl && styleEl.parentNode && styleEl.parentNode.tagName === 'HEAD') };
       }
     };
   };
