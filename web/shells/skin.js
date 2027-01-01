@@ -110,7 +110,32 @@
     else if (host.lastChild !== styleEl) host.appendChild(styleEl);
   }
 
-  /* ---------------- 侧边栏默认展开 ---------------- */
+  /* ---------------- 内联 !important 兜底 ---------------- */
+  // DeepSeek 用 element.style.setProperty(..., '!important') 写 --dsw-alias-* 与 body 背景时，
+  // 样式表里的 !important 永远赢不了内联 !important（inline > stylesheet，同级重要性取后者）——
+  // 这层覆盖从 JS 出手，直接改 element style，保证一定能压住。
+  var painted = false;
+  function killInlinePaint() {
+    try {
+      var d = doc || document;
+      var rootEl = d.documentElement;
+      if (rootEl) rootEl.style.setProperty('background', 'var(--ink-bg)', 'important');
+      if (d.body) {
+        d.body.style.setProperty('background', 'var(--ink-bg)', 'important');
+        d.body.style.setProperty('--dsw-alias-bg-base', 'transparent', 'important');
+        d.body.style.setProperty('--dsr-bg', 'var(--ink-bg)', 'important');
+        d.body.style.setProperty('--dsr-side-bg', 'var(--ink-card)', 'important');
+        d.body.style.setProperty('--dsr-input-bg', 'var(--ink-strong)', 'important');
+        d.body.style.setProperty('--dsw-alias-brand-primary', 'var(--ink-accent)', 'important');
+        d.body.style.setProperty('--dsw-alias-button-primary-hover', 'var(--ink-accent-2)', 'important');
+        d.body.style.setProperty('--dsw-static-neutral-bluish-900', 'transparent', 'important');
+        d.body.style.setProperty('--ds-md-code-banner-background-color', 'var(--ink-code-bg)', 'important');
+        d.body.style.setProperty('--dsw-alias-bg-elevated', 'var(--ink-card)', 'important');
+        d.body.style.setProperty('--dsw-alias-bg-surface', 'var(--ink-card)', 'important');
+      }
+      painted = !!(d.body);
+    } catch (e) {}
+  }
   var diag = { clicks: 0, expanded: null };
   function sidebarRoot() {
     var sel = [
@@ -169,6 +194,11 @@
     injectCSS();
     detectAndSet();
     pinStyle();
+    killInlinePaint();
+    // React 挂载/重写 style 后再补几次内联覆盖，确保压住它
+    [200, 800, 2000, 4000].forEach(function (t) { setTimeout(killInlinePaint, t); });
+    document.addEventListener('DOMContentLoaded', killInlinePaint, { once: true });
+    window.addEventListener('load', killInlinePaint, { once: true });
 
     // 页面样式可能动态加载 / React 运行时注入新 <style>：持续把我们的 <style> 钉在最后
     try {
@@ -213,7 +243,7 @@
       theme: current(),
       diag: diag,
       diagnostics: function () {
-        return { theme: current(), sidebarExpanded: sidebarExpanded(), clicks: diag.clicks, injected: cssInjected, cssBytes: cssText.length, styleParent: (styleEl && styleEl.parentNode) ? styleEl.parentNode.tagName : null, styleInHead: !!(styleEl && styleEl.parentNode && styleEl.parentNode.tagName === 'HEAD') };
+        return { theme: current(), sidebarExpanded: sidebarExpanded(), clicks: diag.clicks, injected: cssInjected, cssBytes: cssText.length, styleParent: (styleEl && styleEl.parentNode) ? styleEl.parentNode.tagName : null, styleInHead: !!(styleEl && styleEl.parentNode && styleEl.parentNode.tagName === 'HEAD'), painted: painted };
       }
     };
   };
