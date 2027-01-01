@@ -57,20 +57,32 @@
   }
 
   /* ---------------- CSS 注入 ---------------- */
+  // 浏览器不应用 <html> 下游离的 <style>，必须等 <head> 出现再挂、再钉尾。
   var cssText = '';
   var cssInjected = false;
   var styleEl = null;
-  function injectCSS() {
-    if (cssInjected) return;
+  function ensureStyle() {
+    if (styleEl) return;
+    var host = (doc || document) && (doc.head || document.head);
+    if (!host) return; // head 还没解析到：parse 到 head 标签时 observer 会再调
     var t = globalThis.__DSM_SKIN_CSS__;
     if (typeof t === 'string' && t.length) cssText = t;
-    cssInjected = true;
-    if (!cssText || !root) return;
     var s = document.createElement('style');
     s.id = 'dsm-ink-skin';
     s.textContent = cssText;
-    (doc && doc.head ? doc.head : root).appendChild(s);
+    host.appendChild(s);
     styleEl = s;
+  }
+  function injectCSS() {
+    if (cssInjected) return;
+    cssInjected = true;
+    ensureStyle();
+    // <head> 出现时立刻挂；parse 完成后再保险挂一次
+    try {
+      var hmo = new MutationObserver(function () { ensureStyle(); });
+      hmo.observe(root, { childList: true, subtree: true });
+      document.addEventListener('DOMContentLoaded', ensureStyle, { once: true });
+    } catch (e) {}
   }
 
   // 钉住 <style>：始终保持在 <head> 末尾最后一个节点。
@@ -78,9 +90,9 @@
   // 把自己的 style 移动到 head 末尾，保证我们的覆盖规则压过站点样式。
   function pinStyle() {
     if (!styleEl) return;
-    var parent = (doc && doc.head ? doc.head : root);
-    if (!parent) return;
-    if (parent.lastChild !== styleEl) parent.appendChild(styleEl);
+    var host = (doc || document) && (doc.head || document.head);
+    if (!host) return;
+    if (host.lastChild !== styleEl) host.appendChild(styleEl);
   }
 
   /* ---------------- 侧边栏默认展开 ---------------- */
@@ -178,7 +190,7 @@
       theme: current(),
       diag: diag,
       diagnostics: function () {
-        return { theme: current(), sidebarExpanded: sidebarExpanded(), clicks: diag.clicks, injected: cssInjected };
+        return { theme: current(), sidebarExpanded: sidebarExpanded(), clicks: diag.clicks, injected: cssInjected, styleInHead: !!(styleEl && styleEl.parentNode && styleEl.parentNode.tagName === 'HEAD') };
       }
     };
   };
